@@ -55,6 +55,7 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 
 .row .gs{font-family:var(--mono);font-size:12px;color:var(--purple);margin-left:4px}
 .row .ds{font-size:13px;color:var(--sub);margin-top:1px}
 .row .go{flex:none;align-self:center}
+.cp{cursor:pointer;font-size:14px}
 .rf{background:var(--card);border:1px solid var(--line);border-radius:999px;width:34px;height:34px;font-size:17px;line-height:1;cursor:pointer;padding:0}
 .rf:active{transform:rotate(180deg)}
 .fav{flex:none;align-self:center;background:none;border:0;font-size:24px;line-height:1;padding:2px 4px;color:var(--sub);cursor:pointer}
@@ -1408,7 +1409,7 @@ function cellText(r,c){
   return {t,cls}}
 function gridHtml(i){
   const g=parseRng(BLOCKS[i][1]);
-  let h='<table class="sheet"><tr><th class="rh"></th>';
+  let h='<table class="sheet"><tr><th class="rh cp" data-copy="'+i+'" title="표 전체 복사">📋</th>';
   for(let c=g.c1;c<=g.c2;c++)h+='<th>'+numToCol(c)+'</th>';
   h+='</tr>';
   for(let r=g.r1;r<=g.r2;r++){
@@ -1418,6 +1419,15 @@ function gridHtml(i){
       h+='<td data-a="'+numToCol(c)+r+'" title="'+esc(x.t)+'" class="'+x.cls+'">'+esc(x.t)+'</td>'}
     h+='</tr>'}
   return h+'</table>'}
+function copyBlock(i,th){
+  const g=parseRng(BLOCKS[i][1]);const rows=[];
+  for(let r=g.r1;r<=g.r2;r++){const row=[];for(let c=g.c1;c<=g.c2;c++)row.push(cellText(r,c).t);rows.push(row)}
+  if(rows.length>1&&rows[0].slice(1).every(v=>v===''))rows.shift();
+  const tsv=rows.map(x=>x.map(v=>String(v).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n');
+  const html='<table>'+rows.map(x=>'<tr>'+x.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table>';
+  const done=()=>{const o=th.textContent;th.textContent='✔';setTimeout(()=>{th.textContent='📋'},1200);$('#ci').textContent='표 전체를 복사했어요. 엑셀·구글 시트에서 붙여넣기(Ctrl+V) 하세요.'};
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=tsv;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()};
+  try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([tsv],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]).then(done,fb)}else if(navigator.clipboard){navigator.clipboard.writeText(tsv).then(done,fb)}else fb()}catch(e){fb()}}
 function openItem(key,queue,idx){
   const it=key==='__free'?{key:'(자유 연습)',free:1,desc:'아무 수식이나 입력하고 결과를 확인해 보세요. 채점은 하지 않아요.',syn:'=함수(인수…)',q:'원하는 수식을 마음껏 실험해 보세요.',f:'',cat:'자유',lv:'X',imp:0,note:'',so:0}:BYKEY[key];
   const wasP=S.view==='practice';try{if(wasP)history.replaceState({v:'p'},'');else history.pushState({v:'p'},'')}catch(e){}
@@ -1556,9 +1566,10 @@ function go(d){
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-fav],[data-lv],[data-open],[data-sel],[data-act],[data-catsel],[data-ins],[data-blk],[data-rm],td[data-a]');
+  const t=e.target.closest('[data-copy],[data-fav],[data-lv],[data-open],[data-sel],[data-act],[data-catsel],[data-ins],[data-blk],[data-rm],td[data-a]');
   if(!t)return;
   const d=t.dataset;
+  if(d.copy!==undefined){copyBlock(+d.copy,t);return}
   if(d.fav!==undefined){if(store.fav[d.fav])delete store.fav[d.fav];else store.fav[d.fav]=1;save();const y=window.scrollY;renderList();window.scrollTo(0,y);return}
   if(d.lv!==undefined){S.lv=d.lv;if(S.q){S.q='';$('#q').value='';$('#clr').style.display='none'}renderList();return}
   if(d.open!==undefined){S.queue=null;openItem(d.open);return}
