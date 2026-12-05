@@ -79,7 +79,14 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 
 .val{font-family:var(--mono);background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:4px;word-break:break-all;white-space:pre-wrap;font-size:14px}
 .val.big{font-size:17px;font-weight:700}
 .val .raw{color:var(--sub);font-size:12px;font-weight:400}
-.fi{display:flex;gap:6px;align-items:flex-start}
+.fi{display:flex;gap:6px;align-items:flex-start;position:relative}
+.ac{position:absolute;left:24px;right:0;top:100%;margin-top:2px;z-index:40;background:var(--card);border:1.5px solid var(--acc);border-radius:10px;max-height:250px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.18);display:none}
+.ac div{padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--line)}
+.ac div:last-child{border-bottom:0}
+.ac div.on{background:var(--acc-l)}
+.ac b{font-family:var(--mono);font-size:14px}
+.ac small{display:block;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac .tg{float:right;font-size:11px;color:var(--purple)}
 .fi .eq{font-family:var(--mono);font-weight:800;font-size:18px;padding-top:9px;color:var(--acc)}
 .fi textarea{flex:1;font-family:var(--mono);font-size:16px;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);resize:vertical;min-height:46px;outline:none}
 .fi textarea:focus{border-color:var(--acc)}
@@ -1416,7 +1423,7 @@ function openItem(key,queue,idx){
   window.scrollTo(0,0);
   setTimeout(()=>{const t=$('#fi');if(t&&!/Mobi|Android|iPhone/i.test(navigator.userAgent))t.focus()},50)}
 function renderPractice(){
-  const it=S.item;S.view='practice';
+  acList=[];const it=S.item;S.view='practice';
   $('#selbar').innerHTML='';
   const qn=S.queue?S.queue.length:0;
   const gsn=it.gs&&it.gs!==it.xl?it.gs:null;
@@ -1444,7 +1451,7 @@ function renderPractice(){
       const ast=(()=>{try{return parse(it.f.replace(/^=/,''))}catch(e){return null}})();
       h+='<div class="target">🎯 목표 결과 — 아래와 같은 값이 나오도록 이 함수를 사용한 수식을 입력하세요.</div><div class="val big">'+valHtml(it.a,fmtHint(ast))+'</div>'}}
   h+='</div>';
-  h+='<div class="card"><h2>내 수식 <span style="font-weight:500">· 빈 셀(F30)에 입력한다고 생각하세요</span></h2><div class="fi"><span class="eq">=</span><textarea id="fi" rows="2" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="'+(it.free?'예: SUM(C6:C14)':'여기에 수식을 입력하고 채점')+'"></textarea></div>';
+  h+='<div class="card"><h2>내 수식 <span style="font-weight:500">· 빈 셀(F30)에 입력한다고 생각하세요</span></h2><div class="fi"><span class="eq">=</span><textarea id="fi" rows="2" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="'+(it.free?'예: SUM(C6:C14)':'여기에 수식을 입력하고 채점')+'"></textarea><div class="ac" id="ac"></div></div>';
   h+='<div class="sym">'+['(',')',',','"',':','$','&','&lt;&gt;','&gt;=','&lt;=','{','}'].map(s=>'<button data-ins="'+s+'">'+s+'</button>').join('')+'</div>';
   h+='<div class="acts"><button class="btn pri" data-act="check">'+(it.free?'▶ 실행':'✔ 채점 (Enter)')+'</button>';
   if(!it.free)h+='<button class="btn" data-act="hint">💡 힌트</button><button class="btn" data-act="answer">정답 보기</button>';
@@ -1455,7 +1462,46 @@ function renderPractice(){
     +'<div style="margin-top:6px"><span class="seg"><button data-rm="0" class="'+(S.rangeMode?'':'on')+'">셀 하나</button><button data-rm="1" class="'+(S.rangeMode?'on':'')+'">범위(두 번 탭)</button></span></div></div>';
   $('#app').innerHTML=h;
   const fi=$('#fi');
-  fi.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();check()}})}
+  fi.addEventListener('keydown',e=>{
+    if(acOpen()&&!e.isComposing){
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acMove(e.key==='ArrowDown'?1:-1);return}
+      if(e.key==='Tab'||e.key==='Enter'){e.preventDefault();acAccept(acIdx);return}
+      if(e.key==='Escape'){e.preventDefault();acHide();return}}
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();check()}});
+  fi.addEventListener('input',acUpdate);
+  fi.addEventListener('click',acUpdate);
+  fi.addEventListener('blur',()=>setTimeout(acHide,150));
+  $('#ac').addEventListener('mousedown',e=>{e.preventDefault();const d=e.target.closest('[data-ai]');if(d)acAccept(+d.dataset.ai)})}
+/* ---------- 함수 자동완성 ---------- */
+const ACN=(()=>{const m=new Map();for(const f of FUNCS){for(const n of new Set([f.xl,f.gs,f.key].filter(Boolean))){if(!m.has(n))m.set(n,{n,desc:f.desc,syn:f.syn,gx:!f.xl,lv:f.lv})}}return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n))})();
+let acList=[],acIdx=0,acTok=null;
+const acOpen=()=>{const a=$('#ac');return a&&a.style.display==='block'&&acList.length>0};
+function acHide(){const a=$('#ac');if(a)a.style.display='none';acList=[]}
+function acUpdate(){
+  const t=$('#fi');if(!t)return;
+  const pos=t.selectionStart??t.value.length,before=t.value.slice(0,pos);
+  if((before.match(/"/g)||[]).length%2){acHide();return}
+  const m=/(^|[^A-Za-z0-9_.$])([A-Za-z_][A-Za-z0-9_.]*)$/.exec(before);
+  if(!m){acHide();return}
+  const tok=m[2].toUpperCase();
+  if(/^[A-Z]{1,3}$/.test(tok)&&/[:]$/.test(before.slice(0,before.length-tok.length))){acHide();return}
+  const pre=ACN.filter(x=>x.n.startsWith(tok)),inc=ACN.filter(x=>!x.n.startsWith(tok)&&x.n.includes(tok));
+  acList=pre.concat(inc).slice(0,30);
+  if(!acList.length){acHide();return}
+  acTok={start:pos-m[2].length,end:pos};acIdx=0;acRender()}
+function acRender(){
+  const a=$('#ac');a.style.display='block';
+  a.innerHTML=acList.map((x,i)=>'<div data-ai="'+i+'" class="'+(i===acIdx?'on':'')+'"><b>'+esc(x.n)+'</b>'+(x.gx?'<span class="tg">구글</span>':'')+(x.lv!=='X'?'<span class="tg" style="color:var(--acc);margin-right:6px">컴활 '+x.lv+'</span>':'')+'<small>'+esc(x.desc)+'</small></div>').join('');
+  const on=a.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'})}
+function acMove(d){acIdx=(acIdx+d+acList.length)%acList.length;acRender()}
+function acAccept(i){
+  const x=acList[i];if(!x||!acTok)return;
+  const t=$('#fi');const after=t.value.slice(acTok.end);
+  const ins=x.n+(after[0]==='('?'':'(');
+  t.value=t.value.slice(0,acTok.start)+ins+after;
+  const p=acTok.start+ins.length+(after[0]==='('?1:0);
+  t.focus();try{t.setSelectionRange(p,p)}catch(_){}
+  acHide()}
 function insertAtCaret(txt){
   const t=$('#fi');if(!t)return;
   const s=t.selectionStart??t.value.length,e=t.selectionEnd??t.value.length;
