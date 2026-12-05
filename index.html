@@ -55,6 +55,9 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 
 .row .gs{font-family:var(--mono);font-size:12px;color:var(--purple);margin-left:4px}
 .row .ds{font-size:13px;color:var(--sub);margin-top:1px}
 .row .go{flex:none;align-self:center}
+.sheet td.pad{background:var(--bg,#f3f4f1);opacity:.5}
+.sheet td.sepr{font-size:11px;color:var(--sub);text-align:left;white-space:normal;cursor:default;background:var(--card)}
+.sheet td.spill{background:var(--acc-l);color:var(--text,inherit)}
 .sheet td.inp{background:repeating-linear-gradient(45deg,transparent 0 6px,var(--acc-l) 6px 7px);cursor:text}
 .cp{cursor:pointer;font-size:14px}
 .rf{background:var(--card);border:1px solid var(--line);border-radius:999px;width:34px;height:34px;font-size:17px;line-height:1;cursor:pointer;padding:0}
@@ -1342,9 +1345,16 @@ function score(f,q){
   return 0}
 function lvMatch(f){
   switch(S.lv){case '2':return f.lv==='2급';case '1':return f.lv==='1급';case 'k':return f.lv!=='X';case 'fav':return !!store.fav[f.key];default:return true}}
+const H_CHO='rRseEfaqQtTdwWczxvg'.split(''),H_JUNG=['k','o','i','O','j','p','u','P','h','hk','ho','hl','y','n','nj','np','nl','b','m','ml','l'],H_JONG=['','r','R','rt','s','sw','sg','e','f','fr','fa','fq','ft','fx','fv','fg','a','q','qt','t','T','d','w','c','z','x','v','g'];
+const H_JAMO={'ㄱ':'r','ㄲ':'R','ㄴ':'s','ㄷ':'e','ㄸ':'E','ㄹ':'f','ㅁ':'a','ㅂ':'q','ㅃ':'Q','ㅅ':'t','ㅆ':'T','ㅇ':'d','ㅈ':'w','ㅉ':'W','ㅊ':'c','ㅋ':'z','ㅌ':'x','ㅍ':'v','ㅎ':'g','ㅏ':'k','ㅐ':'o','ㅑ':'i','ㅒ':'O','ㅓ':'j','ㅔ':'p','ㅕ':'u','ㅖ':'P','ㅗ':'h','ㅛ':'y','ㅜ':'n','ㅠ':'b','ㅡ':'m','ㅣ':'l','ㄳ':'rt','ㄵ':'sw','ㄶ':'sg','ㄺ':'fr','ㄻ':'fa','ㄼ':'fq','ㄽ':'ft','ㄾ':'fx','ㄿ':'fv','ㅀ':'fg','ㅄ':'qt','ㅘ':'hk','ㅙ':'ho','ㅚ':'hl','ㅝ':'nj','ㅞ':'np','ㅟ':'nl','ㅢ':'ml'};
+function hangulToKey(t){let o='';for(const ch of t){const c=ch.charCodeAt(0);
+  if(c>=0xAC00&&c<=0xD7A3){const n=c-0xAC00;o+=H_CHO[Math.floor(n/588)]+H_JUNG[Math.floor(n%588/28)]+H_JONG[n%28]}
+  else if(H_JAMO[ch])o+=H_JAMO[ch];else o+=ch}return o}
 function filtered(){
   const q=S.q.trim().toLowerCase();
-  if(q)return FUNCS.map(f=>[f,score(f,q)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  if(q){const kq=/[\u3131-\u318E\uAC00-\uD7A3]/.test(q)?hangulToKey(S.q.trim()).toLowerCase():'';
+    const sc=f=>{let v=score(f,q);if(kq&&kq!==q){const w=score(f,kq);if(w>v)v=w}return v};
+    return FUNCS.map(f=>[f,sc(f)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
   return FUNCS.filter(f=>lvMatch(f)&&(!S.cat||f.cat===S.cat))}
 function lvCount(k){return FUNCS.filter(f=>k==='all'?true:k==='2'?f.lv==='2급':k==='1'?f.lv==='1급':k==='k'?f.lv!=='X':!!store.fav[f.key]).length}
 function badges(f){
@@ -1409,19 +1419,35 @@ function cellText(r,c){
   if(d.f!==undefined)cls+=' f';
   return {t,cls}}
 function gridHtml(i){
-  const g=parseRng(BLOCKS[i][1]);
+  const g=parseRng(BLOCKS[i][1]);const W=Math.max(g.c2-g.c1+1,8),cl=g.c1+W-1;
   let h='<table class="sheet"><tr><th class="rh cp" data-copy="'+i+'" title="표 전체 복사">📋</th>';
-  for(let c=g.c1;c<=g.c2;c++)h+='<th>'+numToCol(c)+'</th>';
+  for(let c=g.c1;c<=cl;c++)h+='<th>'+numToCol(c)+'</th>';
   h+='</tr>';
   for(let r=g.r1;r<=g.r2;r++){
     h+='<tr><th class="rh">'+r+'</th>';
-    for(let c=g.c1;c<=g.c2;c++){
+    for(let c=g.c1;c<=cl;c++){
+      if(c>g.c2){h+='<td class="pad"></td>';continue}
       const x=cellText(r,c);const d=BUILT.cells[r+','+c];
       h+='<td data-a="'+numToCol(c)+r+'" title="'+esc(x.t)+'" class="'+x.cls+'">'+esc(x.t)+'</td>'}
     h+='</tr>'}
-  h+='<tr><th class="rh">'+(g.r2+1)+'</th>';
-  for(let c=g.c1;c<=g.c2;c++)h+='<td class="inp" data-inp="'+numToCol(c)+(g.r2+1)+'" title="빈 셀 — 눌러서 수식 입력"></td>';
-  return h+'</tr></table>'}
+  h+='<tr><th class="rh">⋮</th><td class="sepr" colspan="'+W+'">↓ 아래 빗금 칸은 수식을 직접 입력해 볼 수 있는 빈 칸이에요 (결과가 여러 칸이면 아래·오른쪽으로 펼쳐져요)</td></tr>';
+  for(let k=0;k<14;k++){
+    h+='<tr><th class="rh">'+(30+k)+'</th>';
+    for(let c=g.c1;c<=cl;c++)h+='<td class="inp" data-inp="'+numToCol(c)+(30+k)+'" title="빈 셀 — 눌러서 수식 입력"></td>';
+    h+='</tr>'}
+  return h+'</table>'}
+const cstr=x=>isErr(x)?x.code:x===true?'TRUE':x===false?'FALSE':(x===null||x===undefined)?'':String(x);
+function clearSpill(td){(td._sp||[]).forEach(t=>{t.textContent='';t.classList.remove('spill');t.dataset.res=''});td._sp=[]}
+function spill(td,v){
+  let r;try{r=ENG.evalFormula(v.replace(/^=?/,'='))}catch(e){return}
+  const x=r.v;if(!Array.isArray(x)||(x.length===1&&x[0].length===1))return;
+  const m=/^([A-Z]+)(\d+)$/.exec(td.dataset.inp);const c0=colToNum(m[1]),r0=+m[2];
+  const tb=td.closest('table');const cells=[];
+  for(let i=0;i<x.length;i++)for(let j=0;j<x[i].length;j++){
+    const t=tb.querySelector('td[data-inp="'+numToCol(c0+j)+(r0+i)+'"]');
+    if(!t||(!(i===0&&j===0)&&t.dataset.fx)){td.textContent='#SPILL!';td.dataset.res='#SPILL!';return}
+    cells.push([t,cstr(x[i][j])])}
+  td._sp=[];cells.forEach(([t,s],k)=>{if(k===0){td.textContent=s;return}t.textContent=s;t.classList.add('spill');t.dataset.res=s;td._sp.push(t)})}
 function openInp(td){
   if(td.querySelector('input')||S.item&&S.item.free===undefined&&false)return;
   const old=td.dataset.res||'';td.textContent='';
@@ -1431,11 +1457,12 @@ function openInp(td){
   td.appendChild(inp);inp.focus();
   const fin=run=>{
     const v=inp.value.trim();td.dataset.fx=v;
-    if(!v){td.textContent='';td.dataset.res='';return}
+    if(!v){clearSpill(td);td.textContent='';td.dataset.res='';return}
     if(!run){td.textContent=old||v;return}
     $('#fi').value=v.replace(/^=/,'');
     let txt='';try{const r=ENG.evalFormula(v.replace(/^=?/,'='));let x=r.v;if(Array.isArray(x))x=x[0][0];txt=isErr(x)?x.code:x===true?'TRUE':x===false?'FALSE':x===null?'':String(x)}catch(e){txt='#ERR'}
-    td.dataset.res=txt;td.textContent=txt;td.title=v;
+    clearSpill(td);
+    td.dataset.res=txt;td.textContent=txt;td.title=v;spill(td,v);
     $('#ci').textContent=td.dataset.inp+' = '+v;
     check()};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){td.dataset.fx='';fin(false)}});
@@ -1539,7 +1566,7 @@ function acAccept(i){
   t.focus();try{t.setSelectionRange(p,p)}catch(_){}
   acHide()}
 function insertAtCaret(txt){
-  const t=$('#fi');if(!t)return;
+  const t=document.querySelector('#grid td.inp input')||$('#fi');if(!t)return;
   const s=t.selectionStart??t.value.length,e=t.selectionEnd??t.value.length;
   t.value=t.value.slice(0,s)+txt+t.value.slice(e);
   const p=s+txt.length;t.focus();try{t.setSelectionRange(p,p)}catch(_){}}
@@ -1646,7 +1673,7 @@ document.addEventListener('change',e=>{if(e.target.id==='cat'){S.cat=e.target.va
   const parse=a=>{const m=/^([A-Z]+)(\d+)$/.exec(a);return{c:colToNum(m[1]),r:+m[2]}};
   function paint(a,b){
     const A=parse(a),B=parse(b),c1=Math.min(A.c,B.c),c2=Math.max(A.c,B.c),r1=Math.min(A.r,B.r),r2=Math.max(A.r,B.r);
-    document.querySelectorAll('#grid td').forEach(td=>{const p=parse(td.dataset.a);td.classList.toggle('sel',p.c>=c1&&p.c<=c2&&p.r>=r1&&p.r<=r2)});
+    document.querySelectorAll('#grid td[data-a]').forEach(td=>{const p=parse(td.dataset.a);td.classList.toggle('sel',p.c>=c1&&p.c<=c2&&p.r>=r1&&p.r<=r2)});
     return numToCol(c1)+r1+(c1===c2&&r1===r2?'':':'+numToCol(c2)+r2)}
   function clear(){document.querySelectorAll('#grid td.sel').forEach(td=>td.classList.remove('sel'))}
   function begin(td){drag={a:td.dataset.a,b:td.dataset.a};paint(drag.a,drag.b);if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}}
@@ -1671,7 +1698,7 @@ document.addEventListener('change',e=>{if(e.target.id==='cat'){S.cat=e.target.va
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',()=>{clearTimeout(timer);timer=null;drag=null;clear()});
   document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#grid'))e.preventDefault()});
   /* 마우스 드래그 */
-  document.addEventListener('mousedown',e=>{const td=e.target.closest&&e.target.closest('#grid td[data-a]');if(td&&e.button===0){mouseDown=true;sx=e.clientX;sy=e.clientY;drag={a:td.dataset.a,b:td.dataset.a,pending:true}}});
+  document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('#grid td:not(.inp)')&&document.querySelector('#grid td.inp input'))e.preventDefault();const td=e.target.closest&&e.target.closest('#grid td[data-a]');if(td&&e.button===0){mouseDown=true;sx=e.clientX;sy=e.clientY;drag={a:td.dataset.a,b:td.dataset.a,pending:true}}});
   document.addEventListener('mousemove',e=>{if(!mouseDown||!drag)return;
     if(drag.pending&&Math.hypot(e.clientX-sx,e.clientY-sy)<5)return;drag.pending=false;moveTo(e.clientX,e.clientY)});
   document.addEventListener('mouseup',()=>{if(!mouseDown)return;mouseDown=false;if(drag&&!drag.pending&&drag.a!==drag.b)finish();else{drag=null;clear()}});
