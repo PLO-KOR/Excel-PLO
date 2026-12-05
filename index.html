@@ -1356,7 +1356,7 @@ function badges(f){
 function rowHtml(f){
   const done=store.done[f.key];
   const nm=f.xl||f.key,gs=f.gs&&f.gs!==f.xl?'<span class="gs">'+esc(f.gs)+'</span>':'';
-  return '<div class="row'+(done?' done':'')+'" data-k="'+esc(f.key)+'"><input type="checkbox" '+(S.sel.has(f.key)?'checked ':'')+'data-sel="'+esc(f.key)+'" aria-label="선택"><div class="main" data-open="'+esc(f.key)+'"><div><span class="nm">'+esc(f.key)+'</span>'+gs+badges(f)+(done?'<span class="bd ok">✓ 완료</span>':'')+'</div><div class="ds">'+esc(f.desc)+'</div></div><button class="fav'+(store.fav[f.key]?' on':'')+'" data-fav="'+esc(f.key)+'" aria-label="즐겨찾기">'+(store.fav[f.key]?'★':'☆')+'</button><button class="btn sm go" data-open="'+esc(f.key)+'">연습</button></div>'}
+  return '<div class="row'+(done?' done':'')+'" data-k="'+esc(f.key)+'"><input type="checkbox" '+(S.sel.has(f.key)?'checked ':'')+'data-sel="'+esc(f.key)+'" aria-label="선택"><div class="main" data-open="'+esc(f.key)+'"><div><span class="nm">'+esc(f.key)+'</span>'+gs+badges(f)+'</div><div class="ds">'+esc(f.desc)+'</div></div><button class="fav'+(store.fav[f.key]?' on':'')+'" data-fav="'+esc(f.key)+'" aria-label="즐겨찾기">'+(store.fav[f.key]?'★':'☆')+'</button><button class="btn sm go" data-open="'+esc(f.key)+'">연습</button></div>'}
 function renderList(){
   S.view='list';
   const items=filtered();
@@ -1420,6 +1420,7 @@ function gridHtml(i){
   return h+'</table>'}
 function openItem(key,queue,idx){
   const it=key==='__free'?{key:'(자유 연습)',free:1,desc:'아무 수식이나 입력하고 결과를 확인해 보세요. 채점은 하지 않아요.',syn:'=함수(인수…)',q:'원하는 수식을 마음껏 실험해 보세요.',f:'',cat:'자유',lv:'X',imp:0,note:'',so:0}:BYKEY[key];
+  const wasP=S.view==='practice';try{if(wasP)history.replaceState({v:'p'},'');else history.pushState({v:'p'},'')}catch(e){}
   S.view='practice';S.item=it.free?it:Object.assign({},it,{base:[it.q,it.f,it.a]});S.vi=-1;S.hint=0;S.tries=0;S.solved=false;S.anchor=null;
   if(queue){S.queue=queue;S.qi=idx}else if(!S.queue||S.queue.indexOf(key)<0){S.queue=null}
   const bi=it.free?0:pickBlock(it.f);S.blockIdx=bi>=0?bi:0;
@@ -1578,7 +1579,7 @@ document.addEventListener('click',e=>{
     return}
   switch(d.act){
     case 'newq':{const it=S.item;const all=[it.base].concat(it.v);let n;do{n=Math.floor(Math.random()*all.length)}while(n===S.vi+1&&all.length>1);const p=all[n];S.vi=n-1;it.q=p[0];it.f=p[1];it.a=p[2];S.hint=0;S.tries=0;S.solved=false;S.anchor=null;const bi=pickBlock(it.f);S.blockIdx=bi>=0?bi:0;renderPractice();break}
-    case 'back':S.queue=null;renderList();window.scrollTo(0,0);break;
+    case 'back':if(history.state&&history.state.v==='p'){history.back()}else{S.queue=null;renderList();window.scrollTo(0,0)}break;
     case 'selall':filtered().forEach(f=>S.sel.add(f.key));renderList();break;
     case 'selnone':S.sel.clear();renderList();break;
     case 'free':S.queue=null;openItem('__free');break;
@@ -1643,6 +1644,12 @@ document.addEventListener('change',e=>{if(e.target.id==='cat'){S.cat=e.target.va
   document.addEventListener('mouseup',()=>{if(!mouseDown)return;mouseDown=false;if(drag&&!drag.pending&&drag.a!==drag.b)finish();else{drag=null;clear()}});
   document.addEventListener('click',e=>{if(Date.now()<suppress){e.stopPropagation();e.preventDefault()}},true);
 })();
+try{history.replaceState({v:'l'},'')}catch(e){}
+window.addEventListener('popstate',()=>{if(S.view==='practice'){S.queue=null;renderList();window.scrollTo(0,0)}});
+$('.title').style.cursor='pointer';
+$('.title').addEventListener('click',()=>{S.q='';$('#q').value='';$('#clr').style.display='none';S.lv='all';S.cat='';S.queue=null;
+  if(history.state&&history.state.v==='p'){try{history.replaceState({v:'l'},'')}catch(e){}}
+  renderList();window.scrollTo(0,0)});
 renderList();
 </script>
 </body>
