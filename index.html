@@ -55,6 +55,7 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 
 .row .gs{font-family:var(--mono);font-size:12px;color:var(--purple);margin-left:4px}
 .row .ds{font-size:13px;color:var(--sub);margin-top:1px}
 .row .go{flex:none;align-self:center}
+.sheet td.inp{background:repeating-linear-gradient(45deg,transparent 0 6px,var(--acc-l) 6px 7px);cursor:text}
 .cp{cursor:pointer;font-size:14px}
 .rf{background:var(--card);border:1px solid var(--line);border-radius:999px;width:34px;height:34px;font-size:17px;line-height:1;cursor:pointer;padding:0}
 .rf:active{transform:rotate(180deg)}
@@ -1418,7 +1419,27 @@ function gridHtml(i){
       const x=cellText(r,c);const d=BUILT.cells[r+','+c];
       h+='<td data-a="'+numToCol(c)+r+'" title="'+esc(x.t)+'" class="'+x.cls+'">'+esc(x.t)+'</td>'}
     h+='</tr>'}
-  return h+'</table>'}
+  h+='<tr><th class="rh">'+(g.r2+1)+'</th>';
+  for(let c=g.c1;c<=g.c2;c++)h+='<td class="inp" data-inp="'+numToCol(c)+(g.r2+1)+'" title="빈 셀 — 눌러서 수식 입력"></td>';
+  return h+'</tr></table>'}
+function openInp(td){
+  if(td.querySelector('input')||S.item&&S.item.free===undefined&&false)return;
+  const old=td.dataset.res||'';td.textContent='';
+  const inp=document.createElement('input');inp.type='text';inp.value=td.dataset.fx||'';inp.placeholder='=수식';
+  inp.setAttribute('autocapitalize','none');inp.setAttribute('autocorrect','off');inp.spellcheck=false;
+  inp.style.cssText='width:100%;min-width:120px;box-sizing:border-box;border:0;outline:0;background:transparent;font:inherit;font-size:16px;text-align:left';
+  td.appendChild(inp);inp.focus();
+  const fin=run=>{
+    const v=inp.value.trim();td.dataset.fx=v;
+    if(!v){td.textContent='';td.dataset.res='';return}
+    if(!run){td.textContent=old||v;return}
+    $('#fi').value=v.replace(/^=/,'');
+    let txt='';try{const r=ENG.evalFormula(v.replace(/^=?/,'='));let x=r.v;if(Array.isArray(x))x=x[0][0];txt=isErr(x)?x.code:x===true?'TRUE':x===false?'FALSE':x===null?'':String(x)}catch(e){txt='#ERR'}
+    td.dataset.res=txt;td.textContent=txt;td.title=v;
+    $('#ci').textContent=td.dataset.inp+' = '+v;
+    check()};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){td.dataset.fx='';fin(false)}});
+  inp.addEventListener('blur',()=>{if(td.contains(inp))fin(inp.value.trim()!==(td.dataset.fx||'')&&inp.value.trim()!==''?true:false)})}
 function copyBlock(i,th){
   const g=parseRng(BLOCKS[i][1]);const rows=[];
   for(let r=g.r1;r<=g.r2;r++){const row=[];for(let c=g.c1;c<=g.c2;c++)row.push(cellText(r,c).t);rows.push(row)}
@@ -1466,7 +1487,7 @@ function renderPractice(){
       const ast=(()=>{try{return parse(it.f.replace(/^=/,''))}catch(e){return null}})();
       h+='<div class="target">🎯 목표 결과 — 아래와 같은 값이 나오도록 이 함수를 사용한 수식을 입력하세요.</div><div class="val big">'+valHtml(it.a,fmtHint(ast))+'</div>'}}
   h+='</div>';
-  h+='<div class="card"><h2>내 수식 <span style="font-weight:500">· 빈 셀(F30)에 입력한다고 생각하세요</span></h2><div class="fi"><span class="eq">=</span><textarea id="fi" rows="2" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="'+(it.free?'예: SUM(C6:C14)':'여기에 수식을 입력하고 채점')+'"></textarea><div class="ac" id="ac"></div></div>';
+  h+='<div class="card"><h2>내 수식 <span style="font-weight:500">· 빈 셀(F30)에 입력한다고 생각하세요. 아래 표의 빗금 칸에 직접 입력해도 돼요</span></h2><div class="fi"><span class="eq">=</span><textarea id="fi" rows="2" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="'+(it.free?'예: SUM(C6:C14)':'여기에 수식을 입력하고 채점')+'"></textarea><div class="ac" id="ac"></div></div>';
   h+='<div class="sym">'+['(',')',',','"',':','$','&','&lt;&gt;','&gt;=','&lt;=','{','}'].map(s=>'<button data-ins="'+s+'">'+s+'</button>').join('')+'</div>';
   h+='<div class="acts"><button class="btn pri" data-act="check">'+(it.free?'▶ 실행':'✔ 채점 (Enter)')+'</button>';
   if(!it.free)h+='<button class="btn" data-act="hint">💡 힌트</button><button class="btn" data-act="answer">정답 보기</button>';
@@ -1566,9 +1587,10 @@ function go(d){
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-copy],[data-fav],[data-lv],[data-open],[data-sel],[data-act],[data-catsel],[data-ins],[data-blk],[data-rm],td[data-a]');
+  const t=e.target.closest('[data-inp],[data-copy],[data-fav],[data-lv],[data-open],[data-sel],[data-act],[data-catsel],[data-ins],[data-blk],[data-rm],td[data-a]');
   if(!t)return;
   const d=t.dataset;
+  if(d.inp!==undefined){openInp(t);return}
   if(d.copy!==undefined){copyBlock(+d.copy,t);return}
   if(d.fav!==undefined){if(store.fav[d.fav])delete store.fav[d.fav];else store.fav[d.fav]=1;save();const y=window.scrollY;renderList();window.scrollTo(0,y);return}
   if(d.lv!==undefined){S.lv=d.lv;if(S.q){S.q='';$('#q').value='';$('#clr').style.display='none'}renderList();return}
